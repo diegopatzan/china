@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import './App.css';
 import BarcodeScanner from './BarcodeScanner';
 import { getProductByBarcode } from './odooService';
@@ -8,14 +8,17 @@ function App() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const inputRef = useRef(null);
+  const lastScannedRef = useRef(null);
 
-  const handleBarcodeResult = async (decodedText) => {
-    if (decodedText === barcode) return; // Prevent double trigger
-    setBarcode(decodedText);
-    fetchProduct(decodedText);
-  };
+  // Auto-focus input on mount
+  useEffect(() => {
+    if (inputRef.current) {
+      inputRef.current.focus();
+    }
+  }, []);
 
-  const fetchProduct = async (code) => {
+  const fetchProduct = useCallback(async (code) => {
     setLoading(true);
     setError(null);
     try {
@@ -28,8 +31,20 @@ function App() {
       setError(err.message || 'Error al obtener el producto');
     } finally {
       setLoading(false);
+      // Focus and select input for next scan
+      if (inputRef.current) {
+        inputRef.current.focus();
+        inputRef.current.select();
+      }
     }
-  };
+  }, []);
+
+  const handleBarcodeResult = useCallback((decodedText) => {
+    if (decodedText === lastScannedRef.current) return;
+    lastScannedRef.current = decodedText;
+    setBarcode(decodedText);
+    fetchProduct(decodedText);
+  }, [fetchProduct]);
 
   const handleManualSubmit = (e) => {
     e.preventDefault();
@@ -59,9 +74,11 @@ function App() {
             {/* Manual Search Section */}
             <form onSubmit={handleManualSubmit} className="input-group mb-4 shadow-sm">
               <input
+                ref={inputRef}
                 type="text"
                 className="form-control form-control-lg"
                 value={barcode}
+                autoFocus
                 onChange={(e) => setBarcode(e.target.value)}
                 placeholder="Número de código de barras..."
               />
