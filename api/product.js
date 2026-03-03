@@ -60,7 +60,7 @@ export default async function handler(req, res) {
     });
 
     // 2. Buscar producto
-    const products = await new Promise((resolve, reject) => {
+    const rawProducts = await new Promise((resolve, reject) => {
       clientObject.methodCall('execute_kw', [
         db,
         uid,
@@ -68,11 +68,24 @@ export default async function handler(req, res) {
         'product.product',
         'search_read',
         [[['barcode', '=', barcode]]], // Dominio de búsqueda
-        { fields: ['display_name', 'list_price', 'barcode', 'qty_available', 'uom_id'] } // Campos a traer
+        { fields: ['display_name', 'list_price', 'barcode', 'qty_available', 'uom_id', 'company_id', 'currency_id'] } 
       ], (err, value) => {
         if (err) reject(err);
         else resolve(value);
       });
+    });
+
+    // 3. Filtrar productos: SOLO mostrar productos globales (sin compañía) o de CHINA
+    const products = rawProducts.filter(p => {
+        const isGlobal = !p.company_id; 
+        if (isGlobal) return true;
+        
+        // Si tiene compañía, verificamos el nombre
+        const companyName = Array.isArray(p.company_id) ? p.company_id[1].toUpperCase() : '';
+        console.log(companyName)
+        
+        // WHITELIST: Solo permitimos que pase si dice "CHINA"
+        return companyName.includes('CHINA');
     });
 
     res.status(200).json(products);
